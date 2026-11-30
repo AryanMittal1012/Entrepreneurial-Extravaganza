@@ -1,0 +1,45 @@
+x-app: &app
+  build: .
+  environment:
+    APP_DB: /data/operations.sqlite3
+    PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-}
+    COOKIE_SECURE: ${COOKIE_SECURE:-0}
+    MODEL_API_KEY: ${MODEL_API_KEY:-}
+    MODEL_NAME: ${MODEL_NAME:-gpt-4o-mini}
+    MODEL_BASE_URL: ${MODEL_BASE_URL:-https://api.openai.com/v1}
+    MAIL_ENABLED: ${MAIL_ENABLED:-0}
+    SMTP_HOST: ${SMTP_HOST:-}
+    SMTP_PORT: ${SMTP_PORT:-465}
+    SMTP_FROM: ${SMTP_FROM:-}
+    SMTP_USERNAME: ${SMTP_USERNAME:-}
+    SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  volumes:
+    - sponsor-data:/data
+  security_opt:
+    - no-new-privileges:true
+services:
+  init:
+    <<: *app
+    command: ["python","manage.py","init"]
+  web:
+    <<: *app
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:8126:8080"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://localhost:8080/health', timeout=3).close()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+  worker:
+    <<: *app
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    command: ["python","manage.py","worker"]
+    restart: unless-stopped
+volumes:
+  sponsor-data:
